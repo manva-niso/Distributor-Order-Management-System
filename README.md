@@ -8,6 +8,7 @@
 
 ## Quick Links
 
+- **Analytics & ML Evaluation Dashboard (GitHub Pages):** [https://manva-niso.github.io/Distributor-Order-Management-System/](https://manva-niso.github.io/Distributor-Order-Management-System/)
 - **Live Production App:** [https://distributor-order-management-system.vercel.app/login](https://distributor-order-management-system.vercel.app/login)
 - **GitHub Repository:** [https://github.com/manva-niso/Distributor-Order-Management-System.git](https://github.com/manva-niso/Distributor-Order-Management-System.git)
 - **Technical Design Document:** [`tdd_2.pdf`](./tdd_2.pdf) | [`tdd_2.docx`](./tdd_2.docx) | [`tdd_2.md`](./tdd_2.md)

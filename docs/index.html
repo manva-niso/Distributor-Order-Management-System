@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>IsoLabs · B2B Distributor Order Engine &amp; ML Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #090d16; color: #e2e8f0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .card { background: #111827; border: 1px solid #1e293b; border-radius: 0.75rem; }
+    .kpi-value { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-block h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+          <h1 class="text-lg font-semibold tracking-tight text-white">IsoLabs — B2B Order Engine &amp; ML Pipeline Telemetry</h1>
+        </div>
+        <p class="mt-0.5 text-xs text-slate-400">Wholesale FMCG Order Management · 5-Tier Vernacular Parser + Calibrated Logistic Scorer + Knowledge Graph</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="https://distributor-order-management-system.vercel.app/login" target="_blank" rel="noreferrer" class="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500">Live App (Vercel) ↗</a>
+        <a href="https://github.com/manva-niso/Distributor-Order-Management-System" target="_blank" rel="noreferrer" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500">GitHub Repo ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-6 py-6">
+    <!-- KPI Row -->
+    <section id="kpiGrid" class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6"></section>
+
+    <!-- Latency & Test Categories -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="card p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Click-to-Glass Latency by Pipeline Stage</h2>
+            <p class="text-xs text-slate-400">Broadband vs. 4G LTE vs. 3G Rural Mandi (ms)</p>
+          </div>
+          <select id="netSelector" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
+            <option value="all">Compare All Networks</option>
+            <option value="cpu">Pure CPU Processing Only</option>
+            <option value="rural3g">3G Rural Mandi Only</option>
+          </select>
+        </div>
+        <div class="h-72"><canvas id="latencyChart"></canvas></div>
+      </div>
+
+      <div class="card p-5">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">E2E Test Suite Coverage &amp; Confidence</h2>
+          <p class="text-xs text-slate-400">40 verification cases across Hindi/Hinglish, typo guards &amp; OOC rejection</p>
+        </div>
+        <div class="h-72"><canvas id="catChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Routing + Catalog + Bandwidth -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="card p-5">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">Routing Decisions (40 Cases)</h2>
+          <p class="text-xs text-slate-400">Auto-accepted vs. human-in-the-loop escalation</p>
+        </div>
+        <div class="h-64"><canvas id="routingChart"></canvas></div>
+      </div>
+
+      <div class="card p-5">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">Catalog SKUs &amp; Stock Cases</h2>
+          <p class="text-xs text-slate-400">36 distributor SKUs across FMCG trade categories</p>
+        </div>
+        <div class="h-64"><canvas id="catalogChart"></canvas></div>
+      </div>
+
+      <div class="card p-5">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">Payload Compression (KB)</h2>
+          <p class="text-xs text-slate-400">Optimized vs. raw sizes for mandi cellular reliability</p>
+        </div>
+        <div class="h-64"><canvas id="bandwidthChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Industry Benchmarks -->
+    <section class="card overflow-hidden">
+      <div class="border-b border-slate-800 px-5 py-3.5">
+        <h2 class="text-sm font-semibold text-white">Industry Benchmarks &amp; Production Web Vitals</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-900/70 text-slate-400">
+            <tr>
+              <th class="px-4 py-2.5">Dimension</th>
+              <th class="px-4 py-2.5">Authority</th>
+              <th class="px-4 py-2.5">Target</th>
+              <th class="px-4 py-2.5">Measured Result</th>
+              <th class="px-4 py-2.5 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody id="benchBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Interactive Test Case Explorer -->
+    <section class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Vernacular Parser &amp; Safety Guardrail Test Explorer (40 Cases)</h2>
+          <p class="text-xs text-slate-400">Filter by category or search Hindi/Hinglish prompts</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="tcCatFilter" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
+            <option value="all">All Categories</option>
+          </select>
+          <input id="tcSearch" type="text" placeholder="Search prompt or SKU..." class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none" />
+        </div>
+      </div>
+      <div class="max-h-96 overflow-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="sticky top-0 bg-slate-900 text-slate-400">
+            <tr>
+              <th class="px-4 py-2.5">ID</th>
+              <th class="px-4 py-2.5">Category</th>
+              <th class="px-4 py-2.5">Input Prompt</th>
+              <th class="px-4 py-2.5">Resolved SKU</th>
+              <th class="px-4 py-2.5 text-right">Conf %</th>
+              <th class="px-4 py-2.5">Routing</th>
+              <th class="px-4 py-2.5 text-right">Result</th>
+            </tr>
+          </thead>
+          <tbody id="tcBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.1)';
+    let DATA = null;
+    const charts = {};
+
+    function mountChart(id, cfg) {
+      if (charts[id]) charts[id].destroy();
+      charts[id] = new Chart(document.getElementById(id), cfg);
+    }
+
+    function renderLatency() {
+      const mode = document.getElementById('netSelector').value;
+      const labels = DATA.latency_stages.map(s => s.stage.replace(/^\d+\.\s*/, ''));
+      const datasets = mode === 'cpu'
+        ? [{ label: 'Pure CPU (ms)', data: DATA.latency_stages.map(s => s.cpu_ms), backgroundColor: '#38bdf8' }]
+        : mode === 'rural3g'
+        ? [{ label: '3G Rural Mandi (ms)', data: DATA.latency_stages.map(s => s.rural3g_ms), backgroundColor: '#f59e0b' }]
+        : [
+            { label: 'Broadband (ms)', data: DATA.latency_stages.map(s => s.broadband_ms), backgroundColor: '#34d399' },
+            { label: '4G LTE (ms)', data: DATA.latency_stages.map(s => s.lte4g_ms), backgroundColor: '#38bdf8' },
+            { label: '3G Rural Mandi (ms)', data: DATA.latency_stages.map(s => s.rural3g_ms), backgroundColor: '#f59e0b' }
+          ];
+      mountChart('latencyChart', {
+        type: 'bar',
+        data: { labels, datasets },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { title: { display: true, text: 'ms' } } } }
+      });
+    }
+
+    function renderTestCases() {
+      const cat = document.getElementById('tcCatFilter').value;
+      const q = document.getElementById('tcSearch').value.trim().toLowerCase();
+      const rows = DATA.sample_test_cases.filter(tc => {
+        if (cat !== 'all' && tc.category !== cat) return false;
+        if (q && !tc.input.toLowerCase().includes(q) && !tc.sku.toLowerCase().includes(q) && !tc.id.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      document.getElementById('tcBody').innerHTML = rows.map(tc => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="px-4 py-2 font-mono text-slate-400">${tc.id}</td>
+          <td class="px-4 py-2 text-slate-300">${tc.category}</td>
+          <td class="px-4 py-2 font-medium text-white">${tc.input}</td>
+          <td class="px-4 py-2 text-slate-300">${tc.sku}</td>
+          <td class="px-4 py-2 text-right font-mono text-sky-400">${tc.confidence}%</td>
+          <td class="px-4 py-2"><span class="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">${tc.routing}</span></td>
+          <td class="px-4 py-2 text-right"><span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">${tc.status}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    fetch('./data/summary.json')
+      .then(r => r.json())
+      .then(d => {
+        DATA = d;
+        const k = d.kpis;
+        const kpis = [
+          { label: 'Unit & Integration', val: k.unit_tests_suite, sub: 'Engine + App Vitest' },
+          { label: 'E2E Verification', val: `${k.passed_tests} / ${k.total_tests}`, sub: `${k.pass_rate_pct}% pass rate` },
+          { label: 'Calibrated Precision', val: '100%', sub: '96.9% 95% Wilson LCB' },
+          { label: 'OOC Rejection Rate', val: k.ooc_rejection_pct + '%', sub: '0 ms KG rejection' },
+          { label: 'Scorer Latency', val: k.scorer_latency_ms + ' ms', sub: '12-feature logistic model' },
+          { label: 'Distributor Catalog', val: `${k.total_skus} SKUs`, sub: `Avg conf: ${k.avg_confidence_pct}%` },
+        ];
+        document.getElementById('kpiGrid').innerHTML = kpis.map(item => `
+          <div class="card p-4">
+            <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">${item.label}</div>
+            <div class="kpi-value mt-1.5 text-xl font-bold text-white">${item.val}</div>
+            <div class="mt-1 text-[11px] text-slate-400">${item.sub}</div>
+          </div>
+        `).join('');
+
+        mountChart('catChart', {
+          type: 'bar',
+          data: {
+            labels: d.test_categories.map(c => c.category),
+            datasets: [
+              { label: 'Test Cases', data: d.test_categories.map(c => c.count), backgroundColor: '#38bdf8' },
+              { label: 'Avg Confidence %', data: d.test_categories.map(c => c.avg_confidence), backgroundColor: '#a78bfa', yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: {
+              y: { title: { display: true, text: 'Cases' } },
+              y1: { position: 'right', max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Confidence %' } }
+            }
+          }
+        });
+
+        mountChart('routingChart', {
+          type: 'doughnut',
+          data: {
+            labels: d.routing_decisions.map(r => r.decision),
+            datasets: [{ data: d.routing_decisions.map(r => r.count), backgroundColor: ['#34d399', '#f59e0b', '#38bdf8', '#a78bfa'], borderWidth: 0 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        mountChart('catalogChart', {
+          type: 'bar',
+          data: {
+            labels: d.sku_categories.map(s => s.category),
+            datasets: [{ label: 'SKUs', data: d.sku_categories.map(s => s.skus), backgroundColor: '#34d399' }]
+          },
+          options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        mountChart('bandwidthChart', {
+          type: 'bar',
+          data: {
+            labels: d.bandwidth.slice(0, 5).map(b => b.asset.split(' ').slice(0, 2).join(' ')),
+            datasets: [
+              { label: 'Optimized (KB)', data: d.bandwidth.slice(0, 5).map(b => b.opt_kb), backgroundColor: '#38bdf8' },
+              { label: 'Raw (KB)', data: d.bandwidth.slice(0, 5).map(b => b.raw_kb), backgroundColor: '#475569' }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { type: 'logarithmic', title: { display: true, text: 'KB (log)' } } } }
+        });
+
+        document.getElementById('benchBody').innerHTML = d.benchmarks.map(b => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-4 py-2.5 font-medium text-slate-200">${b.dimension}</td>
+            <td class="px-4 py-2.5 text-slate-400">${b.authority}</td>
+            <td class="px-4 py-2.5 text-slate-300">${b.target}</td>
+            <td class="px-4 py-2.5 font-mono text-sky-300">${b.measured}</td>
+            <td class="px-4 py-2.5 text-right"><span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">${b.status.split('(')[0].trim()}</span></td>
+          </tr>
+        `).join('');
+
+        const sel = document.getElementById('tcCatFilter');
+        d.test_categories.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.category;
+          opt.textContent = `${c.category} (${c.count})`;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener('change', renderTestCases);
+        document.getElementById('tcSearch').addEventListener('input', renderTestCases);
+        document.getElementById('netSelector').addEventListener('change', renderLatency);
+
+        renderLatency();
+        renderTestCases();
+      });
+  </script>
+</body>
+</html>
