@@ -3,8 +3,11 @@ import { parseWorkbookBuffer } from "@/lib/excel/importer";
 import { dbStore } from "@/db/store";
 import { syncDatasetToNeon } from "@/db/neon-sync";
 import { broadcastCatalogSync } from "@/lib/catalogue/inventory-events";
+import { requireDesk } from "@/lib/auth/guards";
 
 export async function POST(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const contentType = request.headers.get("content-type") || "";
 

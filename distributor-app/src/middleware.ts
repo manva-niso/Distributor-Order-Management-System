@@ -1,9 +1,50 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/jwt";
 
+const PUBLIC_API_PATHS = new Set([
+  "/api/auth/send-otp",
+  "/api/auth/verify-otp",
+  "/api/auth/register",
+  "/api/auth/lookup-phone",
+  "/api/auth/logout",
+  "/api/auth/me",
+]);
+
+function isDeskOnlyApi(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/desk") ||
+    pathname.startsWith("/api/setup") ||
+    pathname.startsWith("/api/tally") ||
+    pathname === "/api/auth/force-logout"
+  );
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+
+  // Validate session if token present
+  const session = token ? await verifySessionToken(token) : null;
+
+  // 0. DENY-BY-DEFAULT ON /api/*
+  if (pathname.startsWith("/api/")) {
+    if (PUBLIC_API_PATHS.has(pathname)) {
+      return NextResponse.next();
+    }
+    if (!session) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+    if (isDeskOnlyApi(pathname) && session.role !== "desk") {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: desk role required" },
+        { status: 403 }
+      );
+    }
+    return NextResponse.next();
+  }
 
   const isAuthRoute = pathname.startsWith("/login");
   const isDeskRoute = pathname.startsWith("/desk");
@@ -15,9 +56,6 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/quick-order") ||
     pathname.startsWith("/capture");
 
-  // Validate session if token present
-  const session = token ? await verifySessionToken(token) : null;
-
   // 1. Authenticated user visiting /login -> redirect to their designated seat
   if (isAuthRoute && session) {
     const dest = session.role === "desk" ? "/desk" : "/catalogue";
@@ -25,8 +63,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // 2. Unauthenticated user visiting protected routes -> redirect to /login
-  // Note: /setup is open for unauthenticated users for first-time onboarding & database initialization
-  if ((isPortalRoute || isDeskRoute) && !session) {
+  if ((isPortalRoute || isDeskRoute || isSetupRoute) && !session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
@@ -60,6 +97,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/login",
     "/desk/:path*",
     "/setup/:path*",

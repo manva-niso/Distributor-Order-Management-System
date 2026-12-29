@@ -1,8 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
 import { getNeonSql, isNeonConfigured } from "@/db/neon";
+import { requireDesk } from "@/lib/auth/guards";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   const stats = dbStore.getStoreStats();
   const retailers = dbStore.getAllRetailers().map((r) => ({
     id: r.id,

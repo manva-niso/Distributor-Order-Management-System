@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
 import { buildTallyVoucherXml, TallyOrderEntry, validateTallyXml } from "@/lib/tally/xml-builder";
+import { requireDesk } from "@/lib/auth/guards";
 
 function generatePreview(orderIds?: string[]) {
   const allOrdersWithItems = dbStore.getAllOrders();
@@ -59,7 +60,9 @@ function generatePreview(orderIds?: string[]) {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const result = generatePreview();
     return NextResponse.json(result);
@@ -73,6 +76,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const body = await request.json().catch(() => ({}));
     const orderIds = Array.isArray(body?.orderIds) ? body.orderIds : undefined;

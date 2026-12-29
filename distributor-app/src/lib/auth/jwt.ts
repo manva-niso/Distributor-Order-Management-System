@@ -12,9 +12,24 @@ export interface SessionPayload {
 export const SESSION_COOKIE_NAME = "auth_token";
 export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
+let devEphemeralSecret: Uint8Array | null = null;
+
 function getSecretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || "isolabs_jabalpur_distributor_secure_session_jwt_secret_key_2026";
-  return new TextEncoder().encode(secret);
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret && secret.length >= 16) {
+    return new TextEncoder().encode(secret);
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "JWT_SECRET environment variable must be set (minimum 16 characters) in production."
+    );
+  }
+  // Local dev / test only: random per-process key (never a hardcoded public string).
+  if (!devEphemeralSecret) {
+    devEphemeralSecret = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(devEphemeralSecret);
+  }
+  return devEphemeralSecret;
 }
 
 /**

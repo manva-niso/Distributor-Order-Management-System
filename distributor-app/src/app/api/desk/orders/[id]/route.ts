@@ -3,6 +3,7 @@ import { dbStore, StoredOrderItem } from "@/db/store";
 import { syncOrderStatusToNeon, hydrateOrdersFromNeon } from "@/db/neon-sync";
 import { calculateOrderSummary, InputLineItem } from "@/lib/schemes/engine";
 import { recordDeskCorrectionFeedback } from "@/lib/ai/ml/desk-feedback";
+import { requireDesk } from "@/lib/auth/guards";
 import { z } from "zod";
 
 const PatchOrderSchema = z.object({
@@ -41,6 +42,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { id } = await params;
     let orderData = dbStore.getOrderById(id);
@@ -93,6 +96,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { id } = await params;
     const body = await request.json();

@@ -3,8 +3,11 @@ import { dbStore } from "@/db/store";
 import { SEED_SKUS, SEED_RETAILERS } from "@/db/seed-data";
 import { MASTER_CATALOG_SKUS, MASTER_RETAILERS, MASTER_USERS } from "@/db/master-data";
 import { syncDatasetToNeon } from "@/db/neon-sync";
+import { requireDesk } from "@/lib/auth/guards";
 
 export async function POST(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const body = await request.json().catch(() => ({ preset: "master" }));
     const preset = body.preset || "master";

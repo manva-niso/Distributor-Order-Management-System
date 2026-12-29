@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
 import { hydrateOrdersFromNeon } from "@/db/neon-sync";
+import { requireDesk } from "@/lib/auth/guards";
 
 export async function GET(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const statusFilter = searchParams.get("status") || "ALL";

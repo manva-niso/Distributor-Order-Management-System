@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
 import { buildTallyVoucherXml, formatTallyDate, TallyOrderEntry, validateTallyXml } from "@/lib/tally/xml-builder";
+import { requireDesk } from "@/lib/auth/guards";
 import { z } from "zod";
 
 const ExportTallySchema = z.object({
@@ -10,6 +11,8 @@ const ExportTallySchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const downloadParam = searchParams.get("download") === "true";

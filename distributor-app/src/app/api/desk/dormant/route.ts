@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
+import { requireDesk } from "@/lib/auth/guards";
 
 export async function GET(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const daysParam = parseInt(searchParams.get("days") || "14", 10);

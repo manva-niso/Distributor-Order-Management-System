@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbStore } from "@/db/store";
+import { requireDesk } from "@/lib/auth/guards";
 import { z } from "zod";
 
 const ReleaseHoldSchema = z.object({
@@ -12,6 +13,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));

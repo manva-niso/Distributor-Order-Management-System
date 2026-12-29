@@ -3,6 +3,7 @@ import { z } from "zod";
 import { dbStore } from "@/db/store";
 import { forceReleaseRetailerSession } from "@/lib/auth/session-lock";
 import { getNeonSql, isNeonConfigured } from "@/db/neon";
+import { requireDesk } from "@/lib/auth/guards";
 
 const ForceLogoutSchema = z.object({
   phone: z.string().min(10, "Phone number required"),
@@ -10,6 +11,8 @@ const ForceLogoutSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const auth = await requireDesk(request);
+  if (auth.response) return auth.response;
   try {
     const body = await request.json();
     const parseResult = ForceLogoutSchema.safeParse(body);

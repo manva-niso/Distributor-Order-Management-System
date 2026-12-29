@@ -3,8 +3,11 @@ import { dbStore } from "@/db/store";
 import { getNeonSql } from "@/db/neon";
 import { syncDatasetToNeon } from "@/db/neon-sync";
 import { broadcastDatabaseReset } from "@/lib/catalogue/inventory-events";
+import { requireDesk } from "@/lib/auth/guards";
 
 export async function POST(req: NextRequest) {
+  const auth = await requireDesk(req);
+  if (auth.response) return auth.response;
   try {
     let mode = "clean_slate";
     try {
