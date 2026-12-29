@@ -6,13 +6,15 @@
 - **Analytics & ML Evaluation Dashboard (GitHub Pages):** [https://manva-niso.github.io/Distributor-Order-Management-System/](https://manva-niso.github.io/Distributor-Order-Management-System/)
 - **Technical Design Document:** [`tdd_2.md`](tdd_2.md)
 
-## Headline Metrics
+## Headline Metrics & Verified Security
 
-- **259 / 259** automated unit/integration tests passing (`100%`)
-- **40 / 40** E2E vernacular parser & safety verification cases passing (`100%`)
-- **100% precision** (`96.9%` 95% Wilson LCB) & **100% out-of-catalog rejection** (`0 ms` KG short-circuit)
-- **`0.00048 ms`** calibrated logistic regression scoring latency
-- **`98.56%`** camera slip payload reduction (`8.2 MB` → `118 KB`) for 3G mandi uploads
+- **266 / 266** unit & integration tests passing (`distributor-app`: 198 incl. `checkout-tx.test.ts` + `api-security.test.ts`; `engine`: 68)
+- **Real PostgreSQL 16 concurrency CI job** (`.github/workflows/ci.yml` + `scripts/verify-pg-checkout.sh`): seeds `ORD-2026-0001..0003`, applies `drizzle/0001_order_seq.sql`, fires 5 concurrent checkouts against `stock_cases=3`, asserts **6 total orders**, **0 stock left (zero oversell)**, and **`354.00` balance**
+- **Security hardening:** Deny-by-default `/api/*` auth (`middleware.ts`, `401`/`403`), `requireDesk()` guards across all 14 sensitive routes, fail-closed `JWT_SECRET` in production, `DEMO_MODE`-only OTP (`devOtp` never returned in prod; unknown phones rejected rather than auto-linked to `RET-0001`), sliding-window IP rate limiter (`30 req/60s`), and HTTP security headers
+- **444-query benchmark:** `100%` auto-confirm precision on **119/444** auto-confirmed queries (**~27% coverage**, largely synthetic; `96.9%` 95% Wilson LCB) · `0.00048 ms` calibrated logistic scorer
+- **40 / 40** E2E vernacular parser & safety verification cases · **`98.56%`** camera slip payload reduction (`8.2 MB` → `118 KB`)
+
+> **Known engineering backlog:** Consolidate duplicated `engine/` vs `src/lib/ai/text-parser.ts` into a single workspace package, decompose large UI pages (`desk/page.tsx`, `quick-order/page.tsx`, `setup/page.tsx`), migrate `store.ts` fully off memory fallback, and add real-Postgres integration tests for `register`.
 
 ## Architecture Highlights
 
