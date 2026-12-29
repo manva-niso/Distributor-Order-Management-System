@@ -43,6 +43,8 @@ import StatsHeader from "@/components/desk/StatsHeader";
 import CreditHoldModal from "@/components/desk/CreditHoldModal";
 import CleanSlateModal from "@/components/desk/CleanSlateModal";
 import WhatsappNudgeModal from "@/components/desk/WhatsappNudgeModal";
+import OrdersTable from "@/components/desk/OrdersTable";
+import TallyBatchBar from "@/components/desk/TallyBatchBar";
 import { SeedSku } from "@/db/seed-data";
 import { useLiveStock, broadcastLocalStockChange, broadcastLocalDatabaseReset } from "@/lib/catalogue/useLiveStock";
 import { clearAllKiranaClientData } from "@/lib/catalogue/cart-storage";
@@ -664,186 +666,21 @@ export default function OrderDeskPage() {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
-                        <th className="py-3 px-4">Order ID</th>
-                        <th className="py-3 px-4">Retailer / Beat</th>
-                        <th className="py-3 px-4">Source</th>
-                        <th className="py-3 px-4">Items / Cases</th>
-                        <th className="py-3 px-4 text-right">Invoice Total</th>
-                        <th className="py-3 px-4 text-center">Status</th>
-                        <th className="py-3 px-4 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {orders.map((ord) => {
-                        const isCreditHold = ord.status === "CREDIT_HOLD";
-
-                        return (
-                          <tr
-                            key={ord.id}
-                            className={`hover:bg-slate-50/80 transition-colors ${
-                              isCreditHold ? "bg-red-50/20" : ""
-                            }`}
-                          >
-                            <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                              {ord.id}
-                              <span className="block text-[10px] text-slate-400 font-normal">
-                                v{ord.occVersion} • {new Date(ord.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                              </span>
-                            </td>
-
-                            <td className="py-3.5 px-4">
-                              <span className="font-bold text-slate-900 block leading-tight">
-                                {lang === "hi"
-                                  ? ord.retailerNameHi || RETAILER_NAME_FALLBACK_MAP[ord.retailerName] || ord.retailerName
-                                  : ord.retailerName}
-                              </span>
-                              <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                <Truck className="w-3 h-3 text-slate-400 shrink-0" />
-                                <span>
-                                  {lang === "hi"
-                                    ? ord.routeHi || (ord.route && ROUTE_HINDI_MAP[ord.route]) || ord.route || "सामान्य बीट"
-                                    : ord.route || "General Beat"}
-                                </span>
-                              </span>
-                            </td>
-
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                                {ord.orderSource === "WHATSAPP_AI" && "📱 WhatsApp AI"}
-                                {ord.orderSource === "PORTAL_CATALOGUE" && "🛒 Retailer App"}
-                                {ord.orderSource === "SALESMAN_COUNTER" && "💼 Sales Counter"}
-                                {!ord.orderSource && "📱 Direct Text"}
-                              </span>
-                              {ord.mediaUrl && (
-                                <a
-                                  href={ord.mediaUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex items-center gap-1 text-[10px] font-bold text-indigo-700 hover:text-indigo-900 mt-0.5 hover:underline"
-                                >
-                                  {ord.mediaType === "audio" ? "🎙️ Voice Note" : "📸 Paper Slip"}
-                                  <span>↗</span>
-                                </a>
-                              )}
-                            </td>
-
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className="font-medium text-slate-800">
-                                {ord.totalItemsCount} items
-                              </span>
-                              <span className="text-slate-400 text-[11px] block">
-                                {ord.totalCasesCount} total cases
-                              </span>
-                            </td>
-
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <span className="font-mono font-bold text-slate-900 text-sm block">
-                                ₹{Math.round(ord.grandTotal).toLocaleString("en-IN")}
-                              </span>
-                              <span className="text-[10px] text-slate-400">Incl. GST</span>
-                            </td>
-
-                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                              {ord.status === "PLACED" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                  <Clock className="w-3 h-3" />
-                                  <span>Needs Review</span>
-                                </span>
-                              )}
-                              {ord.status === "CREDIT_HOLD" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-800">
-                                  <AlertTriangle className="w-3 h-3" />
-                                  <span>Credit Hold</span>
-                                </span>
-                              )}
-                              {ord.status === "VERIFIED" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  <span>Confirmed</span>
-                                </span>
-                              )}
-                              {ord.status === "EXPORTED_TALLY" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">
-                                  <FileText className="w-3 h-3" />
-                                  <span>Exported (Tally)</span>
-                                </span>
-                              )}
-                              {ord.status === "CANCELLED" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 line-through">
-                                  Cancelled
-                                </span>
-                              )}
-                            </td>
-
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {isCreditHold && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedHoldOrder(ord)}
-                                    className="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-red-600 hover:bg-red-700 text-white shadow-xs transition-colors cursor-pointer"
-                                  >
-                                    Release Hold
-                                  </button>
-                                )}
-
-                                <Link
-                                  href={`/desk/orders/${ord.id}`}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs flex items-center gap-1 transition-colors"
-                                >
-                                  <span>Verify</span>
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <OrdersTable
+                  orders={orders}
+                  lang={lang}
+                  retailerNameFallbackMap={RETAILER_NAME_FALLBACK_MAP}
+                  routeHindiMap={ROUTE_HINDI_MAP}
+                  onReleaseHold={setSelectedHoldOrder}
+                />
               )}
             </div>
 
             {/* 6. BATCH ACTIONS BAR (Module 7 Tally Export Integration) */}
-            <div className="bg-slate-900 text-white rounded-xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center shrink-0">
-                  <FileCode className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-bold leading-tight">
-                      Tally ERP 9 / Prime Batch Export Ready
-                    </h4>
-                    <span className="text-[10px] font-mono uppercase bg-emerald-900/80 text-emerald-300 border border-emerald-700 px-1.5 py-0.2 rounded">
-                      Rule [A21]
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {stats?.verifiedCount ?? 0} confirmed orders ready for double-entry XML voucher generation.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenTallyModal}
-                  disabled={(stats?.verifiedCount ?? 0) === 0}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg transition-colors shadow-xs cursor-pointer flex items-center gap-2"
-                >
-                  <FileCode className="w-3.5 h-3.5" />
-                  <span>Preview & Export Tally XML ({stats?.verifiedCount ?? 0})</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+            <TallyBatchBar
+              verifiedCount={stats?.verifiedCount ?? 0}
+              onOpenModal={handleOpenTallyModal}
+            />
           </>
         )}
 

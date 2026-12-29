@@ -5,7 +5,7 @@
 - **Live Production App (Vercel):** [https://distributor-order-management-system.vercel.app/login](https://distributor-order-management-system.vercel.app/login)
 - **Analytics & ML Evaluation Dashboard (GitHub Pages):** [https://manva-niso.github.io/Distributor-Order-Management-System/](https://manva-niso.github.io/Distributor-Order-Management-System/)
 - **Architecture & Trade-Offs (2-page summary):** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- **Full Historical TDD:** [`tdd_2.md`](tdd_2.md)
+- **Full Historical TDD (archived):** [`docs/archive/tdd_2_full_draft.md`](docs/archive/tdd_2_full_draft.md)
 
 ## Headline Metrics & Verified Security
 

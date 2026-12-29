@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@isolabs/order-engine/*": ["../engine/src/*"]
     }
   },
   "include": [

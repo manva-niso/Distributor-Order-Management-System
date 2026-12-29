@@ -9,6 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@isolabs/order-engine": path.resolve(__dirname, "../engine/src"),
     },
   },
 });
