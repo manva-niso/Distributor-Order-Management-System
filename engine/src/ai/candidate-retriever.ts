@@ -1,6 +1,7 @@
 import { SeedSku, SEED_SKUS } from "../data/catalog";
 import { SkuCandidate } from "./types";
 import { fmcgKnowledgeGraph } from "./knowledge-graph";
+import { packSizeExtractor } from "./ml/pack-size-extractor";
 
 export interface RetrievalRankDetail {
   trigramRank: number;
@@ -30,6 +31,15 @@ const CATEGORY_SYNONYMS: Record<string, string[]> = {
   oil: ["cooking oil", "oil"],
   powder: ["powder", "detergent"],
   surf: ["detergent", "powder"],
+  namak: ["salt", "iodised salt", "packaged foods"],
+  salt: ["salt", "iodised salt", "packaged foods"],
+  "kachi ghani": ["mustard", "mustard oil", "kachi ghani"],
+  ghani: ["mustard", "mustard oil", "kachi ghani"],
+  sarson: ["mustard", "mustard oil", "kachi ghani"],
+  sarso: ["mustard", "mustard oil", "kachi ghani"],
+  mustard: ["mustard", "mustard oil", "kachi ghani"],
+  bartan: ["dishwash", "dishwash bar", "lemon bar"],
+  dishwash: ["dishwash", "dishwash bar", "lemon bar"],
 };
 
 /**
@@ -128,10 +138,12 @@ export function phoneticDistance(a: string, b: string): number {
 export class CandidateRetriever {
   private k: number;
   private catalog: SeedSku[];
+  private enablePackSizeExtractor: boolean;
 
-  constructor(catalog: SeedSku[] = SEED_SKUS, k: number = 60) {
+  constructor(catalog: SeedSku[] = SEED_SKUS, k: number = 60, enablePackSizeExtractor: boolean = true) {
     this.catalog = catalog;
     this.k = k;
+    this.enablePackSizeExtractor = enablePackSizeExtractor;
   }
 
   /**
@@ -257,7 +269,7 @@ export class CandidateRetriever {
     const keywordRanked = this.rankByKeyword(cleanTokens);
     const phoneticRanked = this.rankByPhonetic(cleanTokens);
 
-    // Build rank maps (1-indexed for items that actually had non-zero match)
+    // Build rank maps (1-indexed for items that actually met minimum relevance threshold)
     const trigramMap = new Map<string, number>();
     trigramRanked
       .filter((item) => item.rawScore >= 0.20)
@@ -312,7 +324,18 @@ export class CandidateRetriever {
       const scoreKeyword = rKeyword !== undefined ? 1.0 / (this.k + rKeyword) : 0;
       const scorePhonetic = rPhonetic !== undefined ? 1.0 / (this.k + rPhonetic) : 0;
 
-      const rrfScore = scoreTrigram + scoreKeyword + scorePhonetic;
+      let rrfScore = scoreTrigram + scoreKeyword + scorePhonetic;
+
+      // Pack-size & Colloquial modifier disambiguation
+      if (this.enablePackSizeExtractor && rrfScore > 0) {
+        const sizeMatch = packSizeExtractor.evaluateMatch(queryText, sku.packSize, sku.id);
+        if (sizeMatch.score > 0) {
+          rrfScore *= (1.0 + sizeMatch.score * 0.45);
+        } else if (sizeMatch.score < 0) {
+          rrfScore *= Math.max(0.15, 1.0 + sizeMatch.score * 0.75);
+        }
+      }
+
       const normalizedScore = Math.min(1.0, Math.round((rrfScore / maxRrf) * 100) / 100);
 
       return {
