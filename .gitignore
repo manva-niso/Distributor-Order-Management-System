@@ -48,3 +48,7 @@ project-curation-and-research/Build Docs/IsoLabs_Database_Schema_And_Data_Moveme
 project-curation-and-research/overall_app_testing/overall_app_testing_results.xlsx
 project-curation-and-research/structure of inputs for the app/catalogue_template_dummy.xlsx
 project-curation-and-research/structure of inputs for the app/master_distributor_template_dummy.xlsx
+
+# Local agent context
+AGENTS.md
+
