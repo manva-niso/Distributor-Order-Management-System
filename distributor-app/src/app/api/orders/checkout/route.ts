@@ -127,6 +127,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Validate Stock & Prepare Pricing Engine Input (Rule [A9])
+    const neonActive = isNeonConfigured();
     const engineInputs: InputLineItem[] = [];
 
     for (const req of requestedItems) {
@@ -142,7 +143,8 @@ export async function POST(request: NextRequest) {
       const reqPacks = req.quantityPacks || 0;
       const requiredEquivalentCases = reqCases + (reqPacks > 0 ? Math.ceil(reqPacks / sku.unitsPerCase) : 0);
 
-      if (sku.stockCases < requiredEquivalentCases) {
+      // When Postgres is configured, the atomic transaction is the authoritative stock check.
+      if (!neonActive && sku.stockCases < requiredEquivalentCases) {
         return NextResponse.json(
           {
             success: false,
@@ -171,17 +173,20 @@ export async function POST(request: NextRequest) {
     const summary = calculateOrderSummary(engineInputs);
 
     // 5. Verify physical warehouse stock covers both ordered and free promotional cases
-    for (const line of summary.lines) {
-      const sku = dbStore.getSkuById(line.skuId)!;
-      const totalPhysicalCases = line.totalDeliveredCases + (line.totalDeliveredPacks > 0 ? 1 : 0);
-      if (sku.stockCases < totalPhysicalCases) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Warehouse stock (${sku.stockCases} cases) cannot cover ordered cases (${line.orderedCases}) + loose packs (${line.orderedPacks}) + promotional free cases (${line.freeCases}) for ${sku.name}.`,
-          },
-          { status: 400 }
-        );
+    // (In Postgres mode, enforced atomically inside executeCheckoutTransaction.)
+    if (!neonActive) {
+      for (const line of summary.lines) {
+        const sku = dbStore.getSkuById(line.skuId)!;
+        const totalPhysicalCases = line.totalDeliveredCases + (line.totalDeliveredPacks > 0 ? 1 : 0);
+        if (sku.stockCases < totalPhysicalCases) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Warehouse stock (${sku.stockCases} cases) cannot cover ordered cases (${line.orderedCases}) + loose packs (${line.orderedPacks}) + promotional free cases (${line.freeCases}) for ${sku.name}.`,
+            },
+            { status: 400 }
+          );
+        }
       }
     }
 

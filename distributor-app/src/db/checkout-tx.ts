@@ -83,8 +83,7 @@ export async function runCheckoutWithClient(
       });
     }
 
-    // 3. Collision-free sequence-backed order ID
-    await client.query(`CREATE SEQUENCE IF NOT EXISTS order_seq START 1;`);
+    // 3. Collision-free sequence-backed order ID (sequence created & seeded via migration, never inside tx)
     const seqRes = await client.query(`SELECT nextval('order_seq') AS seq;`);
     const seqNum = Number(seqRes.rows[0]?.seq ?? 1);
     const orderId = `ORD-2026-${String(seqNum).padStart(4, "0")}`;

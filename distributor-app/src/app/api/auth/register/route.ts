@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { dbStore } from "@/db/store";
+import { getNeonSql, isNeonConfigured } from "@/db/neon";
 import { signSessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "@/lib/auth/jwt";
 
 const RegisterSchema = z
@@ -47,7 +48,21 @@ export async function POST(request: NextRequest) {
     const effectiveShopName = (shopName || name || "").trim();
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
 
-    // Guard: Prevent duplicate registrations
+    // Guard: Prevent duplicate registrations (check Postgres when configured)
+    const sql = isNeonConfigured() ? getNeonSql() : null;
+    if (sql) {
+      const existingRows = (await sql`SELECT id FROM retailers WHERE phone = ${cleanPhone} UNION ALL SELECT id FROM users WHERE phone = ${cleanPhone} LIMIT 1;`) as Record<string, unknown>[];
+      if (existingRows.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "This phone number is already registered. Please proceed to Login directly.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const existingRetailer = dbStore.getRetailerByPhone(cleanPhone);
     const existingUser = dbStore.getUserByPhone(cleanPhone);
 
@@ -98,6 +113,35 @@ export async function POST(request: NextRequest) {
       retailerId: newRetailer.id,
       active: true,
     });
+
+    // Persist retailer & user to Neon Postgres when configured so checkout finds them
+    if (sql) {
+      try {
+        await sql`
+          INSERT INTO retailers (
+            id, name, name_hi, owner_name, owner_name_hi, phone, address, route, route_hi,
+            credit_limit, current_balance, credit_hold, created_at
+          ) VALUES (
+            ${newRetailer.id}, ${newRetailer.name}, ${newRetailer.nameHi ?? null},
+            ${newRetailer.ownerName}, ${newRetailer.ownerNameHi ?? null},
+            ${newRetailer.phone}, ${newRetailer.address}, ${newRetailer.route},
+            ${newRetailer.routeHi ?? null}, ${String(newRetailer.creditLimit)}, '0.00', false, NOW()
+          )
+          ON CONFLICT (phone) DO NOTHING;
+        `;
+        await sql`
+          INSERT INTO users (id, phone, name, role, retailer_id, active, created_at)
+          VALUES (${newUser.id}, ${newUser.phone}, ${newUser.name}, ${newUser.role}, ${newUser.retailerId ?? null}, true, NOW())
+          ON CONFLICT (phone) DO NOTHING;
+        `;
+      } catch (dbErr) {
+        console.error("Failed to persist registered shop to Postgres:", dbErr);
+        return NextResponse.json(
+          { success: false, error: "Registration could not be saved. Please try again." },
+          { status: 500 }
+        );
+      }
+    }
 
     // Sign 7-day cryptographic JWT session
     const token = await signSessionToken({
