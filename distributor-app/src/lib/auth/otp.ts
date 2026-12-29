@@ -243,17 +243,17 @@ export async function verifyOtp(
           WHERE phone = ${cleanPhone} AND verified = false 
           ORDER BY created_at DESC 
           LIMIT 1;
-        `) as any[];
+        `) as Record<string, unknown>[];
         if (rows && rows.length > 0) {
           const row = rows[0];
           activeOtp = {
-            id: row.id,
-            phone: row.phone,
-            otpCode: row.otp_code || row.otpCode,
-            expiresAt: new Date(row.expires_at || row.expiresAt),
+            id: String(row.id),
+            phone: String(row.phone),
+            otpCode: String(row.otp_code ?? row.otpCode ?? ""),
+            expiresAt: new Date(String(row.expires_at ?? row.expiresAt)),
             attempts: Number(row.attempts || 0),
             verified: Boolean(row.verified),
-            createdAt: new Date(row.created_at || row.createdAt),
+            createdAt: new Date(String(row.created_at ?? row.createdAt)),
           };
           dbStore.saveOtp(activeOtp);
         }

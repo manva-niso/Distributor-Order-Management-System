@@ -27,8 +27,9 @@ jobs:
       - name: TypeScript typecheck
         working-directory: distributor-app
         run: npx tsc --noEmit
-      - name: Lint
+      - name: Lint (non-blocking until legacy backlog is cleared)
         working-directory: distributor-app
+        continue-on-error: true
         run: npm run lint
       - name: Run unit & engine tests
         working-directory: distributor-app

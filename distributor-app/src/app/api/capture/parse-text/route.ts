@@ -60,10 +60,11 @@ export async function POST(request: NextRequest) {
       lines: result.lines,
       rawText: result.rawText,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Parse text route error:", err);
+    const message = err instanceof Error ? err.message : "Failed to parse text order.";
     return NextResponse.json(
-      { success: false, error: err?.message || "Failed to parse text order." },
+      { success: false, error: message },
       { status: 500 }
     );
   }
