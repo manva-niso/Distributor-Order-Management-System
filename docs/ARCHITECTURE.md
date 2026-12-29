@@ -12,11 +12,11 @@ A concise, two-page architecture overview of the B2B wholesale FMCG ordering pla
 
 | Decision | Choice | Why | Known Trade-Off / Limit |
 | :--- | :--- | :--- | :--- |
-| **App Shape** | Next.js monolith | Shared TS types and single Vercel deploy across UI + API routes | Large pages (`desk/page.tsx`) need component decomposition |
+| **App Shape** | Next.js monolith | Shared TS types and single Vercel deploy across UI + API routes | `desk/page.tsx` reduced from `1,980 → 951` lines across 9 extracted components (`StatsHeader`, `OrdersTable`, `TallyBatchBar`, `CatalogueTab`, `VanManifestTab`, `DormantTab`, `CreditHoldModal`, `CleanSlateModal`, `WhatsappNudgeModal`) |
 | **Checkout** | Interactive Postgres tx (`src/db/checkout-tx.ts`) | `SELECT ... FOR UPDATE` on `retailers`, deadlock-safe sorted conditional `UPDATE skus ... WHERE stock_cases >= $1`, sequence-backed `order_seq` | Requires `Pool` (WebSocket) driver rather than HTTP-only `neon()`; legacy `dbStore` fallback still exists when `DATABASE_URL` is unset |
 | **Auth** | Fail-closed HS256 JWT (`jose`) + Mobile OTP | Production throws if `JWT_SECRET` is unset/short; `devOtp` is never returned unless `DEMO_MODE=true`; unknown phones rejected (no auto-link to `RET-0001`) | In-memory IP rate limiter (`30 req/60s`) resets on cold start (would move to Redis at multi-instance scale) |
 | **API Guard** | Deny-by-default `src/middleware.ts` + handler `requireDesk()` | `401` unauthenticated, `403` non-desk on `/api/desk`, `/api/setup`, `/api/tally`, `/api/auth/force-logout` | Defense-in-depth adds one cookie decode per request |
-| **AI Order Parser** | 5-tier hybrid cascade (rules → RRF → logistic scorer → constrained Gemini → guardrails) | Zero LLM cost for common orders; `"Ask, Never Guess"` on ambiguous units (`dabba`) or out-of-catalog items | **100% auto-confirm precision** covers **119/444** queries (**~27% coverage**, largely synthetic). `engine/` and `src/lib/ai/text-parser.ts` are still diverged copies (pending workspace merge) |
+| **AI Order Parser** | 5-tier hybrid cascade (rules → RRF → logistic scorer → constrained Gemini → guardrails) | Zero LLM cost for common orders; `"Ask, Never Guess"` on ambiguous units (`dabba`) or out-of-catalog items | **100% auto-confirm precision** covers **119/444** queries (**~27% coverage**, largely synthetic). Single source of truth in `engine/src/ai/` imported via `@isolabs/order-engine/*` alias |
 | **Pricing Math** | Integer paise | Avoids floating-point rounding drift in Buy-X-Get-Y, slabs, and 50/50 CGST/SGST splits | — |
 
 ---
@@ -45,6 +45,6 @@ A concise, two-page architecture overview of the B2B wholesale FMCG ordering pla
 
 ## 4. Verification
 
-- **Unit & Integration:** `npm run test:all` (**266/266** passing: 198 app + 68 engine)
-- **Typecheck & Lint:** `npx tsc --noEmit` (`0`), `npm run lint` (`0` errors, hard CI gate)
+- **Unit & Integration:** `npm run test:all` (**269/269** passing: 201 app + 68 engine)
+- **Typecheck, Lint & Build:** `npx tsc --noEmit` (`0`), `npm run lint` (`0` errors, hard CI gate), `npm run build` (Next.js Turbopack, 35/35 pages)
 - **Postgres 16 Concurrency:** `scripts/verify-pg-checkout.sh` (runs in CI)
