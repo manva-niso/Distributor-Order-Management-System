@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { dbStore, StoredOrder, StoredOrderItem } from "@/db/store";
 import { syncSingleOrderToNeon, hydrateOrdersFromNeon } from "@/db/neon-sync";
-import { getNeonSql } from "@/db/neon";
+import { getNeonSql, isNeonConfigured } from "@/db/neon";
+import { CheckoutConflictError, executeCheckoutTransaction } from "@/db/checkout-tx";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/jwt";
 import { calculateOrderSummary, InputLineItem } from "@/lib/schemes/engine";
 import { broadcastStockUpdate } from "@/lib/catalogue/inventory-events";
@@ -184,7 +185,159 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 6. Check Credit Exposure Ceiling (Rule [A14])
+    // 6. Real PostgreSQL atomic transaction when Neon is configured (source of truth).
+    // Never swallow DB failures or return 201 on a failed commit.
+    const freeGoodsTally = summary.lines
+      .filter((l) => l.freeCases > 0)
+      .map((l) => ({
+        skuId: l.skuId,
+        skuName: l.skuName,
+        freeCases: l.freeCases,
+      }));
+
+    const placedBy =
+      session.role === "desk"
+        ? `Sunil Clerk (Desk ${orderSource === "WHATSAPP_AI" ? "WhatsApp" : "Counter"})`
+        : session.role === "salesman"
+        ? `Rajesh Salesman (Counter Beat)`
+        : session.name || session.userId;
+
+    const resolvedSource =
+      orderSource ||
+      (session.role === "desk"
+        ? "WHATSAPP_AI"
+        : session.role === "salesman"
+        ? "SALESMAN_COUNTER"
+        : "PORTAL_CATALOGUE");
+
+    const draftItems = summary.lines.map((l) => ({
+      id: `item_${crypto.randomUUID().slice(0, 8)}`,
+      skuId: l.skuId,
+      skuName: l.skuName,
+      skuCode: l.skuCode,
+      quantityCases: l.orderedCases,
+      quantityPacks: l.orderedPacks,
+      freeCases: l.freeCases,
+      unitDealerPrice: l.dealerPrice,
+      unitPackPrice: l.packPrice,
+      discountPct: l.discountAmount > 0 ? (l.discountAmount / l.grossAmount) * 100 : 0,
+      discountAmount: l.discountAmount,
+      netLineAmount: l.taxableAmount,
+      gstRate: l.gstRate,
+      gstAmount: l.totalGstAmount,
+      casesToDeduct: l.totalDeliveredCases + (l.totalDeliveredPacks > 0 ? 1 : 0),
+    }));
+
+    const connStr =
+      process.env.DATABASE_URL ||
+      process.env.POSTGRES_URL ||
+      process.env.POSTGRES_PRISMA_URL ||
+      process.env.POSTGRES_URL_NON_POOLING;
+
+    if (isNeonConfigured() && connStr) {
+      let txRes;
+      try {
+        txRes = await executeCheckoutTransaction(connStr, {
+          retailerId: retailer.id,
+          grandTotal: summary.grandTotal,
+          orderMeta: {
+            retailerId: retailer.id,
+            retailerName: retailer.name,
+            route: retailer.route,
+            placedBy,
+            orderSource: resolvedSource,
+            mediaUrl,
+            mediaType,
+            rawUtterance: notes,
+            subtotal: summary.totalGrossAmount,
+            schemeDiscount: summary.totalDiscountAmount,
+            taxableAmount: summary.totalTaxableAmount,
+            totalGst: summary.totalGstAmount,
+            grandTotal: summary.grandTotal,
+            freeGoodsTally,
+            occVersion: 1,
+          },
+          items: draftItems,
+        });
+      } catch (err) {
+        if (err instanceof CheckoutConflictError) {
+          return NextResponse.json(
+            { success: false, error: err.message },
+            { status: err.statusCode }
+          );
+        }
+        console.error("Postgres checkout transaction failed:", err);
+        return NextResponse.json(
+          { success: false, error: "Checkout transaction failed. No stock or balance was changed." },
+          { status: 500 }
+        );
+      }
+
+      // Mirror committed Postgres state into local cache & broadcast SSE
+      const committedOrder: StoredOrder = {
+        id: txRes.orderId,
+        retailerId: retailer.id,
+        retailerName: retailer.name,
+        route: retailer.route,
+        placedBy,
+        orderSource: resolvedSource,
+        mediaUrl,
+        mediaType,
+        rawUtterance: notes,
+        creditHoldReason: txRes.creditHoldReason,
+        status: txRes.status,
+        subtotal: summary.totalGrossAmount,
+        schemeDiscount: summary.totalDiscountAmount,
+        taxableAmount: summary.totalTaxableAmount,
+        totalGst: summary.totalGstAmount,
+        grandTotal: summary.grandTotal,
+        freeGoodsTally,
+        occVersion: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const committedItems: StoredOrderItem[] = draftItems.map(({ casesToDeduct: _omit, ...rest }) => ({
+        ...rest,
+        orderId: txRes.orderId,
+      }));
+      for (const item of draftItems) {
+        dbStore.deductSkuStock(item.skuId, item.casesToDeduct);
+      }
+      dbStore.createOrder(committedOrder, committedItems);
+      broadcastStockUpdate();
+
+      return NextResponse.json(
+        {
+          success: true,
+          message:
+            txRes.status === "CREDIT_HOLD"
+              ? "Order placed with Credit Hold alert. Awaiting desk clearance."
+              : "Order confirmed successfully! Scheduled for van dispatch.",
+          orderId: txRes.orderId,
+          order: {
+            id: txRes.orderId,
+            status: txRes.status,
+            grandTotal: summary.grandTotal,
+            totalDeliveredCases: summary.totalDeliveredCases,
+            creditHold: txRes.status === "CREDIT_HOLD",
+            taxableAmount: summary.totalTaxableAmount,
+            cgst: summary.totalCgstAmount,
+            sgst: summary.totalSgstAmount,
+          },
+          status: txRes.status,
+          grandTotal: summary.grandTotal,
+          totalDeliveredCases: summary.totalDeliveredCases,
+          creditHold: txRes.status === "CREDIT_HOLD",
+          projectedBalance: txRes.projectedBalance,
+          creditLimit: txRes.creditLimit,
+          updatedSkus: txRes.updatedSkus,
+          redirectUrl: `/orders?placed=${txRes.orderId}`,
+        },
+        { status: 201 }
+      );
+    }
+
+    // 7. In-memory fallback (local dev / unit tests with no DATABASE_URL)
     const projectedBalance = retailer.currentBalance + summary.grandTotal;
     const creditExceeded = projectedBalance > retailer.creditLimit;
     const creditHoldReason = creditExceeded
@@ -192,14 +345,14 @@ export async function POST(request: NextRequest) {
       : undefined;
     const initialStatus: StoredOrder["status"] = creditExceeded ? "CREDIT_HOLD" : "PLACED";
 
-    // 7. Deduct Warehouse Stock Atomically (Rule [A15])
+    // Deduct Warehouse Stock Atomically (in-memory)
     for (const line of summary.lines) {
       const casesToDeduct = line.totalDeliveredCases + (line.totalDeliveredPacks > 0 ? 1 : 0);
       dbStore.deductSkuStock(line.skuId, casesToDeduct);
     }
     broadcastStockUpdate();
 
-    // 8. Generate Order Record
+    // Generate Order Record
     await hydrateOrdersFromNeon();
     const allExistingOrders = dbStore.getAllOrders();
     let maxSeq = allExistingOrders.length;
@@ -212,14 +365,6 @@ export async function POST(request: NextRequest) {
     }
     const orderSeq = String(maxSeq + 1).padStart(4, "0");
     const orderId = `ORD-2026-${orderSeq}`;
-
-    const freeGoodsTally = summary.lines
-      .filter((l) => l.freeCases > 0)
-      .map((l) => ({
-        skuId: l.skuId,
-        skuName: l.skuName,
-        freeCases: l.freeCases,
-      }));
 
     const orderRecord: StoredOrder = {
       id: orderId,
