@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
         success: true,
         message: result.message,
         expiresInSeconds: result.expiresInSeconds,
-        devOtp: result.devOtp, // Returned only in dev / console mode for smooth testing
+        ...(result.devOtp !== undefined ? { devOtp: result.devOtp } : {}),
       },
       { status: 200 }
     );

@@ -583,16 +583,18 @@ export default function LoginPage() {
                 )}
               </button>
 
-              {/* 1-Tap Instant Demo Login Shortcut */}
-              <button
-                type="button"
-                onClick={() => handleQuickLogin(phone)}
-                disabled={loading}
-                className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                <span>{lang === "hi" ? "त्वरित लॉगिन (डेमो कोड: 123456) →" : "Instant Demo Login (Auto-Verify 123456) →"}</span>
-              </button>
+              {/* 1-Tap Instant Demo Login Shortcut (explicit DEMO_MODE only) */}
+              {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+                <button
+                  type="button"
+                  onClick={() => handleQuickLogin(phone)}
+                  disabled={loading}
+                  className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                  <span>{lang === "hi" ? "त्वरित लॉगिन (डेमो कोड: 123456) →" : "Instant Demo Login (Auto-Verify 123456) →"}</span>
+                </button>
+              )}
             </form>
           ) : (
             /* STEP 2: 6-Digit OTP Verification */
@@ -615,24 +617,26 @@ export default function LoginPage() {
                 </button>
               </div>
 
-              {/* Dev Helper Callout */}
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold">{lang === "hi" ? "डेव सैंडबॉक्स सूचना: " : "Dev Sandbox Notice: "}</span>
-                  <span>{lang === "hi" ? "सत्यापन कोड: " : "Verification code: "}</span>
-                  <strong
-                    className="font-mono text-sm bg-amber-200 hover:bg-amber-300 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
-                    onClick={() => setOtpDigits((devOtpCode || "123456").slice(0, 6).split(""))}
-                    title="Click to fill"
-                  >
-                    {devOtpCode || "123456"}
-                  </strong>
-                  <span className="text-[11px] text-amber-700 block mt-0.5">
-                    {lang === "hi" ? "(कोड भरने हेतु क्लिक करें या 123456 दर्ज करें)" : "(Click code to auto-fill or enter 123456)"}
-                  </span>
+              {/* Dev Helper Callout (explicit DEMO_MODE only) */}
+              {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 flex items-start gap-2">
+                  <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">{lang === "hi" ? "डेव सैंडबॉक्स सूचना: " : "Dev Sandbox Notice: "}</span>
+                    <span>{lang === "hi" ? "सत्यापन कोड: " : "Verification code: "}</span>
+                    <strong
+                      className="font-mono text-sm bg-amber-200 hover:bg-amber-300 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+                      onClick={() => setOtpDigits((devOtpCode || "123456").slice(0, 6).split(""))}
+                      title="Click to fill"
+                    >
+                      {devOtpCode || "123456"}
+                    </strong>
+                    <span className="text-[11px] text-amber-700 block mt-0.5">
+                      {lang === "hi" ? "(कोड भरने हेतु क्लिक करें या 123456 दर्ज करें)" : "(Click code to auto-fill or enter 123456)"}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* 6-Digit Input Grid */}
               <div className="grid grid-cols-6 gap-2" onPaste={handlePaste}>

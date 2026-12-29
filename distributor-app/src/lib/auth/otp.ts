@@ -202,7 +202,14 @@ export async function createAndSendOtp(rawPhone: string): Promise<SendOtpResult>
   const isDevOrConsole =
     process.env.DEMO_MODE === "true" ||
     (process.env.NODE_ENV !== "production" && !process.env.SMS_API_KEY);
-  const isDevReturn = isDevOrConsole || smsResult.provider === "console";
+  const isDevReturn = isDevOrConsole;
+  if (!isDevOrConsole && smsResult.provider === "console") {
+    return {
+      success: false,
+      message: "SMS delivery is not configured on this server. Please contact support.",
+      expiresInSeconds: 0,
+    };
+  }
 
   return {
     success: true,
@@ -350,15 +357,10 @@ export async function verifyOtp(
         active: true,
       });
     } else {
-      // Auto-register as guest retailer in sandbox
-      user = dbStore.createUser({
-        id: "usr_" + crypto.randomUUID().slice(0, 8),
-        phone: cleanPhone,
-        name: `Kirana Partner (${cleanPhone.slice(-4)})`,
-        role: "retailer",
-        retailerId: "RET-0001", // Linked to primary demo retailer
-        active: true,
-      });
+      return {
+        success: false,
+        error: "Phone number is not registered. Please sign up or contact your distributor.",
+      };
     }
   }
 
