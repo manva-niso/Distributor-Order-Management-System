@@ -198,7 +198,10 @@ export async function createAndSendOtp(rawPhone: string): Promise<SendOtpResult>
   // Dispatch via configured SMS gateway or local console
   const smsResult = await dispatchSms(cleanPhone, otpCode);
 
-  const isDevOrConsole = !process.env.SMS_API_KEY || process.env.NODE_ENV !== "production" || process.env.SMS_PROVIDER === "console";
+  // In production, master demo OTPs are strictly disabled unless DEMO_MODE="true" is explicitly set.
+  const isDevOrConsole =
+    process.env.DEMO_MODE === "true" ||
+    (process.env.NODE_ENV !== "production" && !process.env.SMS_API_KEY);
   const isDevReturn = isDevOrConsole || smsResult.provider === "console";
 
   return {
@@ -260,7 +263,10 @@ export async function verifyOtp(
     }
   }
 
-  const isDevOrConsole = !process.env.SMS_API_KEY || process.env.NODE_ENV !== "production" || process.env.SMS_PROVIDER === "console";
+  // In production, master demo OTPs are strictly disabled unless DEMO_MODE="true" is explicitly set.
+  const isDevOrConsole =
+    process.env.DEMO_MODE === "true" ||
+    (process.env.NODE_ENV !== "production" && !process.env.SMS_API_KEY);
 
   // Master demo code fallback in dev/sandbox: if user enters 716716 or 123456, accept in dev mode
   const isMasterDemoCode = isDevOrConsole && (cleanCode === "716716" || cleanCode === "123456");

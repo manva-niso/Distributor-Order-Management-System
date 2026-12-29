@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            engine/package-lock.json
+            distributor-app/package-lock.json
+      - name: Install engine dependencies
+        working-directory: engine
+        run: npm ci
+      - name: Install distributor-app dependencies
+        working-directory: distributor-app
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: distributor-app
+        run: npx tsc --noEmit
+      - name: Lint
+        working-directory: distributor-app
+        run: npm run lint
+      - name: Run unit & engine tests
+        working-directory: distributor-app
+        run: npm run test:all

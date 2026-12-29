@@ -116,10 +116,15 @@
           <p class="text-xs text-slate-400">Filter by category or search Hindi/Hinglish prompts</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <span id="routingChip" class="hidden items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300">
+            <span id="routingChipText"></span>
+            <button id="clearRoutingChip" type="button" class="ml-1 hover:text-white">×</button>
+          </span>
           <select id="tcCatFilter" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-500 focus:outline-none">
             <option value="all">All Categories</option>
           </select>
           <input id="tcSearch" type="text" placeholder="Search prompt or SKU..." class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none" />
+          <button id="exportCsvBtn" type="button" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500">Export CSV</button>
         </div>
       </div>
       <div class="max-h-96 overflow-auto">
@@ -145,6 +150,7 @@
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.1)';
     let DATA = null;
+    let activeRoutingFilter = 'all';
     const charts = {};
 
     function mountChart(id, cfg) {
@@ -171,15 +177,29 @@
       });
     }
 
-    function renderTestCases() {
+    function getFilteredTestCases() {
       const cat = document.getElementById('tcCatFilter').value;
       const q = document.getElementById('tcSearch').value.trim().toLowerCase();
-      const rows = DATA.sample_test_cases.filter(tc => {
+      return DATA.sample_test_cases.filter(tc => {
         if (cat !== 'all' && tc.category !== cat) return false;
+        if (activeRoutingFilter !== 'all' && tc.routing !== activeRoutingFilter) return false;
         if (q && !tc.input.toLowerCase().includes(q) && !tc.sku.toLowerCase().includes(q) && !tc.id.toLowerCase().includes(q)) return false;
         return true;
       });
-      document.getElementById('tcBody').innerHTML = rows.map(tc => `
+    }
+
+    function renderTestCases() {
+      const rows = getFilteredTestCases();
+      const chip = document.getElementById('routingChip');
+      if (activeRoutingFilter !== 'all') {
+        chip.classList.remove('hidden');
+        chip.classList.add('inline-flex');
+        document.getElementById('routingChipText').textContent = `Routing: ${activeRoutingFilter}`;
+      } else {
+        chip.classList.add('hidden');
+        chip.classList.remove('inline-flex');
+      }
+      document.getElementById('tcBody').innerHTML = rows.length ? rows.map(tc => `
         <tr class="hover:bg-slate-800/40">
           <td class="px-4 py-2 font-mono text-slate-400">${tc.id}</td>
           <td class="px-4 py-2 text-slate-300">${tc.category}</td>
@@ -189,7 +209,7 @@
           <td class="px-4 py-2"><span class="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">${tc.routing}</span></td>
           <td class="px-4 py-2 text-right"><span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-400">${tc.status}</span></td>
         </tr>
-      `).join('');
+      `).join('') : `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No matching test cases for current filters.</td></tr>`;
     }
 
     fetch('./data/summary.json')
@@ -224,6 +244,15 @@
           },
           options: {
             responsive: true, maintainAspectRatio: false,
+            onClick: (_evt, elements) => {
+              if (!elements.length) return;
+              const label = d.test_categories[elements[0].index]?.category;
+              if (!label) return;
+              const selEl = document.getElementById('tcCatFilter');
+              selEl.value = selEl.value === label ? 'all' : label;
+              renderTestCases();
+              selEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            },
             scales: {
               y: { title: { display: true, text: 'Cases' } },
               y1: { position: 'right', max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Confidence %' } }
@@ -237,7 +266,18 @@
             labels: d.routing_decisions.map(r => r.decision),
             datasets: [{ data: d.routing_decisions.map(r => r.count), backgroundColor: ['#34d399', '#f59e0b', '#38bdf8', '#a78bfa'], borderWidth: 0 }]
           },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            onClick: (_evt, elements) => {
+              if (!elements.length) return;
+              const label = d.routing_decisions[elements[0].index]?.decision;
+              if (!label) return;
+              activeRoutingFilter = activeRoutingFilter === label ? 'all' : label;
+              renderTestCases();
+              document.getElementById('tcCatFilter').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            },
+            plugins: { legend: { position: 'bottom' } }
+          }
         });
 
         mountChart('catalogChart', {
@@ -281,6 +321,20 @@
         sel.addEventListener('change', renderTestCases);
         document.getElementById('tcSearch').addEventListener('input', renderTestCases);
         document.getElementById('netSelector').addEventListener('change', renderLatency);
+        document.getElementById('clearRoutingChip').addEventListener('click', () => {
+          activeRoutingFilter = 'all';
+          renderTestCases();
+        });
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+          const rows = getFilteredTestCases();
+          const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+          const csv = [['ID','Category','Input Prompt','Resolved SKU','Confidence %','Routing','Status'], ...rows.map(r => [r.id, r.category, r.input, r.sku, r.confidence, r.routing, r.status])].map(line => line.map(esc).join(',')).join('\n');
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+          a.download = 'isolabs-test-cases.csv';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
 
         renderLatency();
         renderTestCases();

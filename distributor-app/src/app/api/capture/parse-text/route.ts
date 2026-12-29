@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseOrderText } from "@/lib/ai/pipeline";
 import { dbStore } from "@/db/store";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 const ParseTextSchema = z.object({
   text: z.string().min(1, "Order text is required"),
@@ -10,6 +11,18 @@ const ParseTextSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request.headers);
+    const limit = checkRateLimit(`parse-text:${ip}`, 30, 60_000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many parse requests. Please retry shortly." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parseResult = ParseTextSchema.safeParse(body);
 
