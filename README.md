@@ -4,7 +4,15 @@
 
 - **Live Production App (Vercel):** [https://distributor-order-management-system.vercel.app/login](https://distributor-order-management-system.vercel.app/login)
 - **Analytics & ML Evaluation Dashboard (GitHub Pages):** [https://manva-niso.github.io/Distributor-Order-Management-System/](https://manva-niso.github.io/Distributor-Order-Management-System/)
-- **Technical Design Document:** [`tdd_2.pdf`](tdd_2.pdf) | [`tdd_2.md`](tdd_2.md)
+- **Technical Design Document:** [`tdd_2.md`](tdd_2.md)
+
+## Headline Metrics
+
+- **259 / 259** automated unit/integration tests passing (`100%`)
+- **40 / 40** E2E vernacular parser & safety verification cases passing (`100%`)
+- **100% precision** (`96.9%` 95% Wilson LCB) & **100% out-of-catalog rejection** (`0 ms` KG short-circuit)
+- **`0.00048 ms`** calibrated logistic regression scoring latency
+- **`98.56%`** camera slip payload reduction (`8.2 MB` → `118 KB`) for 3G mandi uploads
 
 ## Architecture Highlights
 
@@ -12,12 +20,57 @@
   - **Tier 0:** In-memory shop nickname alias matching (`0 ms`).
   - **Tier 1:** Devanagari numeral normalization (`०-९`), unit extraction (`peti`, `dabba`), and fractional-case detection.
   - **Tier 2:** Tri-vector candidate retrieval (3-char n-grams, keyword tokens, phonetic Metaphone) with deterministic pack-size grounding.
-  - **Tier 3:** 12-feature Platt-calibrated logistic regression scorer (`0.00048 ms`) with segmented thresholds (`0.75` single SKU, `0.945` multi-pack) and `>3x` median quantity typo flags.
-  - **Tier 4:** Zero-temperature Gemini AI chooser strictly constrained to catalog candidates for colloquial phrases.
+  - **Tier 3:** 12-feature Platt-calibrated logistic regression scorer (`0.75` single SKU / `0.945` multi-pack thresholds) and `>3x` median quantity typo flags.
+  - **Tier 4:** Zero-temperature Gemini AI chooser constrained to catalog candidates for colloquial phrases.
   - **Tier 5:** Deterministic TypeScript business guardrails blocking ambiguous units, broken cases, and out-of-catalog items.
-- **FMCG Trade Knowledge Graph**: 12 semantic trade categories with longest-phrase matching and `0 ms` zero-cost rejection of non-distributed products (`100%` out-of-catalog rejection across test suite).
-- **Trade Schemes, Credit Holds & Tally ERP Export**: Supports Buy-10-Get-1 schemes, 3% slab discounts, split-screen clerk verification, van manifests, and Tally Prime XML export.
-- **Bandwidth-Optimized for Kirana Shops**: Offscreen canvas compression reduces camera slip photos (`8.2 MB` → `118 KB`, `98.56%` reduction) for reliable 3G mandi uploads.
+- **FMCG Trade Knowledge Graph & ERP Export**: 12 semantic trade categories, Buy-10-Get-1 schemes, 3% slab discounts, split-screen clerk verification, van manifests, and Tally Prime XML export.
+
+## Data & Flow Diagrams
+
+### 5-Tier Order Parsing Flow
+
+```mermaid
+flowchart TD
+  Msg["Hindi / Hinglish / WhatsApp Order"] --> T0["Tier 0: Alias Lookup (0 ms)"]
+  T0 --> T1["Tier 1: Devanagari & Unit Normalization"]
+  T1 --> KG{"Knowledge Graph\nIn-Catalog?"}
+  KG -- "No (0 ms)" --> Reject["Reject UNKNOWN_SKU\n(0 LLM cost)"]
+  KG -- "Yes" --> T2["Tier 2: Tri-Vector Retrieval\n(3-gram + token + Metaphone)"]
+  T2 --> T3["Tier 3: Calibrated Logistic Scorer\n(0.00048 ms)"]
+  T3 -- "High Conf" --> T5["Tier 5: Business Guardrails"]
+  T3 -- "Ambiguous" --> T4["Tier 4: Constrained Gemini Chooser"]
+  T4 --> T5
+  T5 --> Out["AUTO_CONFIRM / DISAMBIGUATION / ESCALATE_CHOOSER"]
+```
+
+### Core Data Model
+
+```mermaid
+erDiagram
+  RETAILER ||--o{ ORDER : submits
+  ORDER ||--o{ ORDER_ITEM : contains
+  CATALOG_SKU ||--o{ ORDER_ITEM : references
+  ORDER ||--o| CREDIT_HOLD : may_trigger
+  RETAILER {
+    string id
+    string mobile
+    string route
+    float credit_limit
+  }
+  ORDER {
+    string id
+    string status
+    float total_amount
+    string source_type
+  }
+  CATALOG_SKU {
+    string code
+    string name
+    string category
+    float dealer_price
+    string scheme_type
+  }
+```
 
 ## Project Structure
 
@@ -28,10 +81,10 @@
 │   ├── src/app/api/                    # REST API route handlers
 │   └── package.json
 ├── engine/                             # Standalone 5-tier AI/ML parser & Knowledge Graph
-│   └── src/
 ├── docs/                               # GitHub Pages telemetry dashboard & summary.json
-├── project-curation-and-research/      # Test datasets, UI exports, schema specs
+├── project-curation-and-research/      # Test datasets & schema docs
 ├── deployment.md
+├── LICENSE
 └── tdd_2.md
 ```
 
@@ -48,9 +101,21 @@ npm run dev
 
 App runs at `http://localhost:3000`.
 
+## Environment Variables (`distributor-app/.env.example`)
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Neon PostgreSQL connection string |
+| `JWT_SECRET` | Secret for signing auth session tokens |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Tier 4 Gemini disambiguation model |
+| `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` | Media slip uploads (S3-compatible) |
+| `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID` | OTP delivery provider |
+| `ORDER_PARSER_PROVIDER`, `CUSTOM_ML_API_URL` | Parser backend selection |
+| `NODE_ENV`, `NEXT_PUBLIC_APP_URL` | Runtime & public app URL |
+
 ## Demo Reviewer Logins (`/login`)
 
-Master OTP: `123456` or `716716`.
+Master OTP (`123456` or `716716`) is intentionally enabled **for reviewer demo accounts only**:
 
 | Persona | Mobile | Shop / Role |
 | --- | --- | --- |
@@ -78,3 +143,12 @@ npm run lint
 npm run test:all
 npm run test:benchmark
 ```
+
+## Known Limitations
+
+- Demo OTPs are active for quick reviewer access and should be disabled in real production deployments.
+- GitHub Pages hosts a static evaluation snapshot; live ordering and database features run on the Vercel deployment.
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
