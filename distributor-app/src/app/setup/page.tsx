@@ -579,7 +579,7 @@ export default function SetupPage() {
                   {lang === "hi" ? "1-क्लिक उद्योग रेडीमेड डेटासेट" : "Instant 1-Click Industry Presets"}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Don't have an Excel sheet on hand? Choose a preset to populate realistic products, schemes, and kiranas in 1 second.
+                  Don&apos;t have an Excel sheet on hand? Choose a preset to populate realistic products, schemes, and kiranas in 1 second.
                 </p>
               </div>
 

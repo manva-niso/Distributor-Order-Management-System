@@ -397,7 +397,7 @@ export function phoneticTransliterateWord(word: string): string {
   while (i < clean.length) {
     // Check two-character digraphs
     const twoChars = clean.slice(i, i + 2);
-    let matchedDigraph = DIGRAPHS.find(([dg]) => dg === twoChars);
+    const matchedDigraph = DIGRAPHS.find(([dg]) => dg === twoChars);
 
     if (matchedDigraph) {
       const devanagari = matchedDigraph[1];

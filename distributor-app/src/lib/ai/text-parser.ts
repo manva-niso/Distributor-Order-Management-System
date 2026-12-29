@@ -879,7 +879,9 @@ export function parseSingleUtterance(
   }
 
   // 3. Match SKU with Tier 0 Alias Table & Tier 2 RRF Retrieval
-  let { matched, candidates, aliasHit } = matchSkuWithRetrieval(rawTokens, skus, retailerAliases, options);
+  const matchResult = matchSkuWithRetrieval(rawTokens, skus, retailerAliases, options);
+  let { matched, candidates } = matchResult;
+  const { aliasHit } = matchResult;
 
   // If explanatoryCapacity is specified by user (e.g., "where a case contains 24 pkts"),
   // boost the candidate that matches the explicit unitsPerCase!

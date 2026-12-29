@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
 
     // 1. Gather Candidate Orders
     const allOrdersWithItems = dbStore.getAllOrders();
-    let targetEntries: TallyOrderEntry[] = [];
+    const targetEntries: TallyOrderEntry[] = [];
 
     if (orderIds && orderIds.length > 0) {
       for (const id of orderIds) {

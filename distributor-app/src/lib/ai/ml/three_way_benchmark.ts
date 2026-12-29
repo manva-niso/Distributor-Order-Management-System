@@ -581,8 +581,11 @@ export function runThreeWayBenchmark() {
     };
   }
 
-  fs.writeFileSync(jsonOutputPath, JSON.stringify(exportPayload, null, 2), "utf-8");
-  console.log(`Saved detailed 3-way evaluation results to: ${jsonOutputPath}`);
+  const shouldWriteArtifacts = process.env.WRITE_BENCHMARK === "1" || require.main === module;
+  if (shouldWriteArtifacts) {
+    fs.writeFileSync(jsonOutputPath, JSON.stringify(exportPayload, null, 2), "utf-8");
+    console.log(`Saved detailed 3-way evaluation results to: ${jsonOutputPath}`);
+  }
 
   // Export results to CSV for easy spreadsheet viewing
   const csvOutputPath = path.join(dataDir, "three_way_benchmark_results.csv");
@@ -638,8 +641,10 @@ export function runThreeWayBenchmark() {
     );
   }
 
-  fs.writeFileSync(csvOutputPath, csvLines.join("\n"), "utf-8");
-  console.log(`Saved CSV export to: ${csvOutputPath}`);
+  if (shouldWriteArtifacts) {
+    fs.writeFileSync(csvOutputPath, csvLines.join("\n"), "utf-8");
+    console.log(`Saved CSV export to: ${csvOutputPath}`);
+  }
 
   return { metrics_e1, metrics_e2, metrics_e3, sliceMetrics, exportPayload };
 }

@@ -815,7 +815,7 @@ function compressImageFor3g(file: File): Promise<Blob> {
                     <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
                       <div className="text-xs font-mono text-slate-500">
                         <span className="font-bold text-slate-700">Raw: </span>
-                        <span>"{line.rawUtterance}"</span>
+                        <span>&ldquo;{line.rawUtterance}&rdquo;</span>
                       </div>
 
                       <span

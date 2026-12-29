@@ -94,7 +94,7 @@ function OrdersContent() {
         }
       }
       saveScopedCart(draftCart, order.retailerId);
-      window.location.href = "/cart";
+      window.location.assign("/cart");
     } catch (err) {
       console.error("Repeat order error:", err);
     }
