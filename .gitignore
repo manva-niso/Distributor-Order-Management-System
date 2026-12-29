@@ -38,3 +38,13 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Unnecessary mockups, screenshots & binary duplicates
+project-curation-and-research/UI/stitch_intuitive_cross_platform_web_app/
+project-curation-and-research/Screenshot *.png
+tdd_2.docx
+tdd_2.pdf
+project-curation-and-research/Build Docs/IsoLabs_Database_Schema_And_Data_Movement_Specification.xlsx
+project-curation-and-research/overall_app_testing/overall_app_testing_results.xlsx
+project-curation-and-research/structure of inputs for the app/catalogue_template_dummy.xlsx
+project-curation-and-research/structure of inputs for the app/master_distributor_template_dummy.xlsx
