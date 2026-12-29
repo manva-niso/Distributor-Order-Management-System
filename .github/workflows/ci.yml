@@ -33,6 +33,11 @@ jobs:
       - name: Run unit & engine tests
         working-directory: distributor-app
         run: npm run test:all
+      - name: Production Next.js build
+        working-directory: distributor-app
+        env:
+          JWT_SECRET: "ci-build-placeholder-secret-32-bytes-long"
+        run: npm run build
 
   postgres-integration:
     runs-on: ubuntu-latest
